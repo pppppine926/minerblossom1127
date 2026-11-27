@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#251925">
+<title>Miner Blossom</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font-family:ui-rounded,"PingFang SC","Microsoft YaHei","Leelawadee UI","Thonburi",sans-serif;color:#fff1d9;background:#251925}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#52313d,transparent 70%),#251925}
+main{width:min(94%,740px);padding:22px 0 18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+h1{font-size:clamp(22px,5.5vw,42px);margin:0;color:#ffe6aa;line-height:1.1}
+select{font:inherit;font-size:14px;color:#ffe6bc;background:#392634;border:1px solid #80594b;border-radius:10px;padding:8px;min-height:44px}
+.record{color:#f9c68d;font-size:14px;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.stats div{background:#392634;border:1px solid #6a494b;border-radius:12px;text-align:center;padding:6px 2px;color:#f0c3a9;font-size:14px}
+.stats strong{display:block;color:#fff1ce;font-size:20px}
+.stage{position:relative;overflow:hidden;border-radius:20px;border:2px solid #80594b;background:#342332;box-shadow:0 12px 38px #1b101b88}
+canvas{display:block;width:100%;aspect-ratio:720/530;touch-action:manipulation}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#2618289c;padding:12px}
+.overlay[hidden]{display:none}
+.card{text-align:center;background:#3e2938;border:2px solid #b97858;border-radius:20px;padding:clamp(12px,3vw,26px);width:min(100%,330px);box-shadow:0 9px 0 #281b2acc}
+.card h2{font-size:clamp(22px,5vw,32px);margin:0;color:#ffe3a2}
+.card p{margin:8px 0 14px;line-height:1.55;font-size:clamp(14px,3vw,16px);color:#ffdfc4}
+button{border:0;background:#ffc967;color:#3c2630;font:inherit;font-weight:800;padding:11px 23px;cursor:pointer;border-radius:13px;box-shadow:0 4px 0 #ae6d3f;touch-action:manipulation}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #ae6d3f}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+footer span{font-size:14px;color:#f1c5b0;line-height:1.5}
+footer button{min-width:108px;min-height:44px}
+footer #openCollection{margin-inline-start:auto;min-width:0;padding-inline:12px;background:#684354;color:#ffe7c8;box-shadow:0 4px 0 #372537}
+footer .record{white-space:normal}
+@media(max-width:380px){footer{gap:7px}footer button{min-width:0;padding-inline:12px}}
+.collection{width:min(94%,510px);max-height:88dvh;padding:18px;border:1px solid #b97858;border-radius:20px;background:#3e2938;color:#fff1d9}
+.collection::backdrop{background:#211523b8}
+.collection header{gap:12px}
+.collection h2{margin:0;color:#ffe3a2;font-size:24px}
+.collection p{margin:0 0 14px;color:#ffdfc4;font-size:14px;line-height:1.5}
+.collection button{padding:7px 13px;min-height:40px}
+.collection-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.collection-card{display:grid;place-items:center;gap:4px;padding:9px 4px;background:#302132;border:1px solid #78515d;border-radius:12px;text-align:center;font-size:14px}
+.collection-face{width:64px;height:64px;background-repeat:no-repeat;background-size:300% 200%;display:grid;place-items:center}
+.collection-face.bonus-sticker{background-size:contain;background-position:center}
+.collection-card.locked{color:#edc2b6}
+.collection-card.locked .collection-face{color:#e3ac8b;font-size:28px}
+select:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#goal{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:480px){
+  .stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(min-content,1.65fr) minmax(0,1fr)}
+  .stats div{font-size:12px}
+  .stats strong{font-size:17px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1 id="title">Miner Blossom</h1>
+  <select id="language" aria-label="Language">
+    <option value="en">English</option>
+    <option value="zh-CN">简体中文</option>
+    <option value="th">ไทย</option>
+  </select>
+</header>
+<section class="stats" id="stats" aria-label="Game stats">
+<div><span id="levelLabel">Stage</span><strong id="level">1</strong></div>
+<div><span id="scoreLabel">Score</span><strong id="score">0</strong></div>
+<div><span id="goalLabel">Goal</span><strong id="goal">0 / 320</strong></div>
+<div><span id="timeLabel">Time</span><strong id="time">45s</strong></div>
+</section>
+<div class="stage">
+<canvas id="mine" width="720" height="530" aria-label="Mine. Tap or press Space to drop the claw."></canvas>
+<img id="treasureExpressions" alt="" hidden src="data:image/png;base64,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">
+<img id="bonusSticker6" alt="" hidden src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%22%20height%3D%22100%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22M49%2051Q52%2069%2038%2082%22%20fill%3D%22none%22%20stroke%3D%22%23537747%22%20stroke-width%3D%226%22%2F%3E%3Cpath%20d%3D%22M48%2055C15%2055%2014%2028%2032%2029C24%2010%2048%2011%2051%2031C61%2010%2086%2018%2074%2036C95%2047%2078%2069%2058%2058C55%2076%2032%2076%2035%2058Z%22%20fill%3D%22%2389be71%22%20stroke%3D%22%23537747%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M51%2038v14m-9-5h18%22%20stroke%3D%22%23d3efac%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+<img id="bonusSticker7" alt="" hidden src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%22%20height%3D%22100%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22M12%2062Q19%2020%2049%2023Q81%2021%2089%2060L78%2076Q66%2067%2064%2055Q48%2064%2035%2054Q32%2070%2018%2076Z%22%20fill%3D%22%23f9bd67%22%20stroke%3D%22%23814b40%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M32%2030Q29%2043%2035%2054m13-31q-3%2020%201%2034m14-31q7%2013%201%2029M22%2047l7%203m44%201%208-5%22%20fill%3D%22none%22%20stroke%3D%22%23c77e49%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+<img id="bonusSticker8" alt="" hidden src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%22%20height%3D%22100%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22M68%2031Q86%2038%2082%2069Q70%2087%2052%2074L35%2049Z%22%20fill%3D%22%23ae96d8%22%20stroke%3D%22%23664761%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M32%2041L26%2024Q40%2024%2044%2035L51%2032L58%2011L66%2036Q76%2041%2073%2060Q69%2077%2041%2075Q21%2074%2022%2062Z%22%20fill%3D%22%23fff5e5%22%20stroke%3D%22%23664761%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22m55%2024%209%204%22%20stroke%3D%22%23f5aacc%22%20stroke-width%3D%224%22%2F%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2251%22%20r%3D%224%22%20fill%3D%22%23493044%22%2F%3E%3Cellipse%20cx%3D%2239%22%20cy%3D%2261%22%20rx%3D%225%22%20ry%3D%223%22%20fill%3D%22%23f4acc8%22%2F%3E%3C%2Fsvg%3E">
+<img id="bonusSticker9" alt="" hidden src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%22%20height%3D%22100%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2257%22%20rx%3D%2234%22%20ry%3D%2224%22%20fill%3D%22%23453342%22%20stroke%3D%22%232f2330%22%20stroke-width%3D%224%22%2F%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2251%22%20rx%3D%2233%22%20ry%3D%2223%22%20fill%3D%22%23fff2df%22%2F%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2243%22%20rx%3D%2234%22%20ry%3D%2223%22%20fill%3D%22%235b4353%22%20stroke%3D%22%23302531%22%20stroke-width%3D%224%22%2F%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2243%22%20rx%3D%2225%22%20ry%3D%2215%22%20fill%3D%22none%22%20stroke%3D%22%2389677b%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22m50%2035%204%205%207%203-7%203-4%205-4-5-7-3%207-3Z%22%20fill%3D%22%23a58190%22%2F%3E%3C%2Fsvg%3E">
+<img id="bonusSticker10" alt="" hidden src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%22%20height%3D%22100%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22m15%2047%2044-19%2027%2017v26L43%2086%2015%2068Z%22%20fill%3D%22%23894f49%22%20stroke%3D%22%23533342%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22m15%2047%2028%2017%2043-19-27-17Z%22%20fill%3D%22%23b87160%22%20stroke%3D%22%23533342%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M43%2065v20%22%20stroke%3D%22%23533342%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22m37%2044%207-2m13-4%207%203m-12%2011%207-3m8%2017%207-3m-46%201%205%204%22%20stroke%3D%22%23f3bd91%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+<div class="overlay" id="overlay"><div class="card">
+<h2 id="heading">Ready to dig?</h2>
+<p id="message">Aim for gold and gems. Rocks slow you down.</p>
+<button id="action">Start digging</button>
+</div></div>
+</div>
+<footer>
+  <span class="record"><span id="bestLabel">Best</span> <strong id="best">0</strong></span>
+  <button id="openCollection" type="button" aria-haspopup="dialog">Collection 0/11</button>
+  <button id="shoot" disabled>Drop claw</button>
+</footer>
+<dialog class="collection" id="collection" aria-labelledby="collectionTitle">
+  <header><h2 id="collectionTitle">Collection</h2><form method="dialog"><button id="closeCollection" autofocus>Close</button></form></header>
+  <p id="collectionHint"></p>
+  <div class="collection-grid" id="collectionGrid"></div>
+</dialog>
+</main>
+<script>
+const find = id => document.getElementById(id);
+const canvas = find('mine');
+const ctx = canvas.getContext('2d');
+const treasureExpressions = find('treasureExpressions');
+const ui = Object.fromEntries([
+  'title','language','stats','best','bestLabel','level','levelLabel','score','scoreLabel',
+  'goal','goalLabel','time','timeLabel','overlay','heading','message','action','shoot'
+].map(id => [id,find(id)]));
+const copy = {
+  en: {
+    title:'Miner Blossom', language:'Language', stats:'Game stats',
+    levelLabel:'Stage', scoreLabel:'Score', goalLabel:'Goal', timeLabel:'Time',
+    bestLabel:'Best', shoot:'Drop claw',
+    canvas:'Mine. Tap or press Space to drop the claw.', seconds:n=>n+'s', treasure:'Treasure chest',
+    collection:'Collection', close:'Close', locked:'Locked',
+    collectionHint:(count,total)=>`${count} of ${total} found. Open treasure chests to collect stickers.`,
+    ready:['Ready to dig?', 'Tap the mine or press Space to grab loot. Treasure chests hide surprise rewards.', 'Start digging'],
+    passed:['Stage cleared!', total=>`Total score: ${total}`, 'Next stage'],
+    won:['What a haul!', total=>`Final score: ${total}`, 'Play again'],
+    lost:['Time’s up!', (earned,short)=>`You earned ${earned} points and needed ${short} more.`, 'Try again']
+  },
+  'zh-CN': {
+    title:'矿工菠萝颂', language:'语言', stats:'游戏状态',
+    levelLabel:'关卡', scoreLabel:'总分', goalLabel:'本关目标', timeLabel:'倒计时',
+    bestLabel:'最高分', shoot:'出钩',
+    canvas:'矿洞。点击画面或按空格出钩。', seconds:n=>n+' 秒', treasure:'宝箱',
+    collection:'图鉴', close:'关闭', locked:'未收集',
+    collectionHint:(count,total)=>`已收集 ${count}/${total}。打开宝箱，发现更多贴纸。`,
+    ready:['开工啦！', '点矿洞或按空格出钩。看到宝箱就拉上来，里面有惊喜！', '开始挖矿'],
+    passed:['过关啦！', total=>`累计拿下 ${total} 分。`, '下一关'],
+    won:['满载而归！', total=>`这趟一共挖了 ${total} 分。`, '再玩一次'],
+    lost:['时间到！', (earned,short)=>`本关拿了 ${earned} 分，还差 ${short} 分。`, '再试一次']
+  },
+  th: {
+    title:'Miner Blossom', language:'ภาษา', stats:'สถานะเกม',
+    levelLabel:'ด่าน', scoreLabel:'คะแนน', goalLabel:'เป้าหมาย', timeLabel:'เวลา',
+    bestLabel:'สถิติสูงสุด', shoot:'ปล่อยตะขอ',
+    canvas:'เหมืองทอง แตะหน้าจอหรือกด Space เพื่อปล่อยตะขอ', seconds:n=>n+' วิ', treasure:'หีบสมบัติ',
+    collection:'สมุดสะสม', close:'ปิด', locked:'ยังไม่พบ',
+    collectionHint:(count,total)=>`สะสมแล้ว ${count}/${total} แบบ เปิดหีบสมบัติเพื่อค้นหาสติกเกอร์เพิ่ม`,
+    ready:['ไปขุดทองกัน!', 'แตะที่เหมืองหรือกด Space เพื่อปล่อยตะขอ ลองเกี่ยวหีบสมบัติดู มีรางวัลซ่อนอยู่!', 'เริ่มขุด'],
+    passed:['ผ่านด่านแล้ว!', total=>`คะแนนสะสม ${total} แต้ม`, 'ด่านถัดไป'],
+    won:['ขุดได้เต็มกระเป๋า!', total=>`รอบนี้ได้ทั้งหมด ${total} แต้ม`, 'เล่นอีกครั้ง'],
+    lost:['หมดเวลา!', (earned,short)=>`ด่านนี้ได้ ${earned} แต้ม ขาดอีก ${short} แต้ม`, 'ลองอีกครั้ง']
+  }
+};
+let language='en';
+try {
+  const saved=localStorage.getItem('lili-mine-language');
+  if(Object.hasOwn(copy,saved)) language=saved;
+} catch {}
+let screen='ready';
+function renderLanguage(){
+  const words=copy[language];
+  document.documentElement.lang=language;
+  document.title=words.title;
+  ui.language.value=language;
+  ui.language.setAttribute('aria-label',words.language);
+  ui.stats.setAttribute('aria-label',words.stats);
+  canvas.setAttribute('aria-label',words.canvas);
+  for(const key of ['title','levelLabel','scoreLabel','goalLabel','timeLabel','bestLabel','shoot']){
+    ui[key].textContent=words[key];
+  }
+  const [heading,message,action]=words[screen];
+  ui.heading.textContent=heading;
+  ui.message.textContent=screen==='ready'?message:screen==='lost'
+    ?message(earned,targets[level]-earned):message(total);
+  ui.action.textContent=action;
+  renderCollection();
+  refresh();
+}
+const pivot = {x:360,y:103};
+const kinds = {
+  nugget:{radius:18,value:75,speed:256,colors:['#ffd971','#d78d38','#fff0a6']},
+  gold:{radius:30,value:155,speed:150,colors:['#ffc45a','#c97931','#ffe991']},
+  gem:{radius:16,value:220,speed:320,colors:['#79e4cd','#368c99','#c0fff0']},
+  rock:{radius:30,value:15,speed:95,colors:['#ab8899','#735b75','#d6b4bc']},
+  chest:{radius:24,speed:183}
+};
+const layouts = [
+  [[115,234,'rock'],[209,181,'nugget'],[314,273,'gold'],[449,191,'nugget'],[566,241,'gold'],[629,347,'rock'],[98,384,'gem'],[244,404,'rock'],[432,390,'nugget'],[524,460,'gem'],[349,464,'gold'],[465,290,'chest'],[155,442,'chest']],
+  [[104,190,'nugget'],[243,218,'rock'],[339,195,'nugget'],[451,242,'rock'],[592,167,'gem'],[119,297,'gold'],[258,347,'gem'],[375,303,'gold'],[559,344,'rock'],[663,439,'gold'],[403,455,'nugget'],[166,465,'gold'],[491,176,'chest'],[510,453,'chest']],
+  [[153,182,'gold'],[302,189,'rock'],[435,176,'rock'],[547,205,'nugget'],[650,233,'gold'],[93,321,'nugget'],[227,308,'gem'],[371,330,'gold'],[510,324,'rock'],[622,417,'gem'],[439,452,'gold'],[286,456,'gem'],[137,464,'rock'],[208,224,'chest'],[528,429,'chest']]
+];
+const targets = [320,450,620];
+let best = 0;
+try {best = Number(localStorage.getItem('lili-mine-best')) || 0} catch {}
+let level=0,total=0,earned=0,remaining=45,playing=false,phase='aim',swing=0,angle=0,length=33,load=null,items=[],pops=[],next=0;
+let reaction=null, reactionTime=0;
+const gripDuration=.18;
+let gripTime=0;
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+let last=performance.now();
+function refresh(){
+  ui.level.textContent=level+1;
+  ui.score.textContent=total;
+  ui.goal.textContent=earned+' / '+targets[level];
+  ui.time.textContent=copy[language].seconds(Math.ceil(remaining));
+  ui.best.textContent=best;
+  ui.shoot.disabled=!playing;
+}
+function setup(){
+  earned=0; remaining=45; phase='aim'; swing=0; angle=0; length=33; load=null; pops=[];
+  reaction=null; reactionTime=0; gripTime=0;
+  items=layouts[level].map(([x,y,type])=>({x,y,type,...kinds[type]}));
+  refresh();
+}
+function start(){
+  level=next;
+  if(level===0) total=0;
+  playing=true; screen='ready'; setup();
+  last=performance.now();
+  ui.overlay.hidden=true;
+  ui.action.blur();
+}
+function finish(passed){
+  playing=false;
+  const finalLevel=level===targets.length-1;
+  next=passed&&!finalLevel?level+1:0;
+  screen=passed?(finalLevel?'won':'passed'):'lost';
+  ui.overlay.hidden=false;
+  renderLanguage();
+  ui.action.focus();
+}
+const treasureCharacters=[
+  {name:'Oomie',value:704,expressions:[0,1]},
+  {name:'Bambie',value:1008,expressions:[2,3]},
+  {name:'Blossom',value:555,expressions:[4,5]}
+];
+const bonusStickers=[
+  {expression:6,value:66,names:{en:'Four-leaf clover','zh-CN':'四叶草',th:'โคลเวอร์สี่แฉก'}},
+  {expression:7,value:50,names:{en:'Croissant','zh-CN':'牛角包',th:'ครัวซองต์'}},
+  {expression:8,value:66,names:{en:'Unicorn','zh-CN':'独角兽',th:'ยูนิคอร์น'}},
+  {expression:9,value:18,names:{en:'Oreo cookie','zh-CN':'奥利奥饼干',th:'คุกกี้โอรีโอ'}},
+  {expression:10,value:88,names:{en:'Brownie','zh-CN':'布朗尼蛋糕',th:'บราวนี่'}}
+];
+function treasureName(reward){
+  return reward.character?.name||reward.sticker?.names[language]||copy[language].treasure;
+}
+const collectionDialog=find('collection');
+const collectionButton=find('openCollection');
+const collectionGrid=find('collectionGrid');
+const collectionEntries=[
+  ...treasureCharacters.flatMap(character=>character.expressions.map(expression=>({character,expression}))),
+  ...bonusStickers.map(sticker=>({sticker,expression:sticker.expression}))
+];
+const collectedExpressions=new Set();
+try {
+  const saved=JSON.parse(localStorage.getItem('lili-mine-collection')||'[]');
+  if(Array.isArray(saved)){
+    for(const {expression} of collectionEntries){
+      if(saved.includes(expression)) collectedExpressions.add(expression);
+    }
+  }
+} catch {}
+function renderCollection(){
+  const words=copy[language];
+  const count=collectedExpressions.size;
+  const total=collectionEntries.length;
+  collectionButton.textContent=words.collection+' '+count+'/'+total;
+  find('collectionTitle').textContent=words.collection;
+  find('closeCollection').textContent=words.close;
+  find('collectionHint').textContent=words.collectionHint(count,total);
+  if(!collectionDialog.open) return;
+  const cards=collectionEntries.map(entry=>{
+    const {sticker,expression}=entry;
+    const collected=collectedExpressions.has(expression);
+    const card=document.createElement('div');
+    card.className=collected?'collection-card':'collection-card locked';
+    const face=document.createElement('div');
+    face.className='collection-face';
+    face.setAttribute('aria-hidden','true');
+    if(collected){
+      if(sticker){
+        face.className+=' bonus-sticker';
+        face.style.backgroundImage='url("'+find('bonusSticker'+expression).src+'")';
+      }else{
+        face.style.backgroundImage='url("'+treasureExpressions.src+'")';
+        face.style.backgroundPosition=(expression%3*50)+'% '+(Math.floor(expression/3)*100)+'%';
+      }
+    }else{
+      face.textContent='?';
+    }
+    const label=document.createElement('strong');
+    label.textContent=collected?treasureName(entry):words.locked;
+    card.append(face,label);
+    return card;
+  });
+  collectionGrid.replaceChildren(...cards);
+}
+function collectExpression(expression){
+  if(collectedExpressions.has(expression)) return;
+  collectedExpressions.add(expression);
+  try {
+    localStorage.setItem('lili-mine-collection',JSON.stringify([...collectedExpressions]));
+  } catch {}
+  renderCollection();
+}
+function openTreasure(roll=Math.random()){
+  const characterChance=.1;
+  if(roll<characterChance){
+    const index=Math.floor(roll/characterChance*treasureCharacters.length);
+    const character=treasureCharacters[index];
+    const expression=character.expressions[Math.floor(Math.random()*character.expressions.length)];
+    return {value:character.value,character,expression};
+  }
+  const stickerStart=.85;
+  if(roll>=stickerStart){
+    const index=Math.min(bonusStickers.length-1,Math.floor((roll-stickerStart)/(1-stickerStart)*bonusStickers.length));
+    const sticker=bonusStickers[index];
+    return {value:sticker.value,sticker,expression:sticker.expression};
+  }
+  return {value:Math.min(200,1+Math.floor((roll-characterChance)/(stickerStart-characterChance)*200))};
+}
+function shoot(){
+  if(playing&&phase==='aim'){
+    reaction=null; reactionTime=0;
+    phase='out';
+  }
+}
+function tip(){return {x:pivot.x+Math.sin(angle)*length,y:pivot.y+Math.cos(angle)*length}}
+function update(dt,elapsed=dt){
+  reactionTime=Math.max(0,reactionTime-dt);
+  if(!playing){if(screen==='ready'){swing+=dt;angle=Math.sin(swing*1.6)*1.21}return}
+  remaining=Math.max(0,remaining-elapsed);
+  if(!remaining){finish(earned>=targets[level]);return}
+  if(phase==='aim'){
+    swing+=dt;
+    angle=Math.sin(swing*1.6)*1.21;
+  }else if(phase==='out'){
+    length+=440*dt;
+    const end=tip();
+    const hit=items.find(item=>Math.hypot(item.x-end.x,item.y-end.y)<item.radius+9);
+    if(hit){
+      load=hit;
+      items=items.filter(item=>item!==hit);
+      gripTime=0;
+      phase='grip';
+    }else if(end.x<13||end.x>707||end.y>511) phase='in';
+  }else if(phase==='grip'){
+    gripTime=Math.min(gripDuration,gripTime+dt);
+    if(gripTime===gripDuration) phase='in';
+  }else{
+    length=Math.max(33,length-(load?load.speed:500)*dt);
+    if(length===33){
+      phase='aim';
+      if(load){
+        const isChest=load.type==='chest';
+        const reward=isChest?openTreasure():{value:load.value};
+        earned+=reward.value; total+=reward.value;
+        if(reward.expression!==undefined) collectExpression(reward.expression);
+        if(isChest) pops=pops.filter(pop=>!pop.isChest);
+        pops.push({...reward,isChest,life:isChest?2.6:1.1});
+        reaction=isChest&&reward.character?'gem':load.type;
+        reactionTime=1.15;
+        load=null;
+        if(total>best){
+          best=total;
+          try {localStorage.setItem('lili-mine-best',String(best))} catch {}
+        }
+      }
+    }
+  }
+  pops=pops.filter(pop=>(pop.life-=dt)>0);
+  refresh();
+}
+function shape(fill,points,stroke){
+  ctx.beginPath();
+  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  ctx.closePath();
+  ctx.fillStyle=fill; ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2.5;ctx.stroke()}
+}
+function oval(x,y,rx,ry,fill){
+  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
+}
+function line(color,width,points){
+  ctx.beginPath();
+  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+}
+function drawChest(x,y,opening=0){
+  ctx.save();
+  ctx.translate(x,y);
+  oval(1,15,25,8,'#26192b80');
+  shape('#bb6b52',[[-22,-1],[22,-1],[21,14],[-21,14]],'#542e43');
+  line('#eab96a',3,[[-17,12],[17,12]]);
+  ctx.save();
+  ctx.translate(0,-opening*23);
+  ctx.rotate(-opening*.2);
+  shape('#9655a0',[[-23,-2],[-20,-11],[-13,-16],[13,-16],[20,-11],[23,-2]],'#542e43');
+  line('#ffc56e',3,[[-22,-3],[22,-3]]);
+  line('#efaf65',3,[[-12,-14],[-14,-4]]);
+  line('#efaf65',3,[[12,-14],[14,-4]]);
+  ctx.restore();
+  oval(0,1,5.5,5.5,'#ffd47e');
+  oval(0,2,1.3,2,'#62384a');
+  ctx.restore();
+}
+function drawTreasureReward(pop){
+  const opening=reduceMotion.matches?1:Math.min(1,(2.6-pop.life)*4);
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,pop.life*2.6);
+  ctx.translate(487,174);
+  oval(0,0,93,41,'#2b1d32');
+  const showExpression=pop.character&&treasureExpressions.naturalWidth>0;
+  const stickerImage=pop.sticker?find('bonusSticker'+pop.expression):null;
+  drawChest(-60,17,opening);
+  if(showExpression){
+    // The reference sheet has three columns and two rows.
+    const cellWidth=treasureExpressions.naturalWidth/3;
+    const cellHeight=treasureExpressions.naturalHeight/2;
+    const column=pop.expression%3;
+    const row=Math.floor(pop.expression/3);
+    const lift=opening*10;
+    const size=42;
+    ctx.save();
+    ctx.translate(-60,-1-lift);
+    ctx.rotate(-Math.PI/6);
+    ctx.drawImage(treasureExpressions,column*cellWidth,row*cellHeight,cellWidth,cellHeight,
+      -size/2,-size/2,size,size);
+    ctx.restore();
+  }else if(stickerImage?.naturalWidth){
+    ctx.save();
+    ctx.translate(-60,-1-opening*10);
+    ctx.rotate(-Math.PI/6);
+    ctx.drawImage(stickerImage,-21,-21,42,42);
+    ctx.restore();
+  }else{
+    shape('#ffe1a0',[[-60,-31],[-56,-22],[-47,-18],[-56,-14],[-60,-5],[-64,-14],[-73,-18],[-64,-22]]);
+  }
+  ctx.textAlign='center';
+  ctx.fillStyle='#ffe4ba';
+  ctx.font='bold 17px sans-serif';
+  ctx.fillText(treasureName(pop),20,-5,122);
+  ctx.fillStyle='#ffce72';
+  ctx.font='bold 28px sans-serif';
+  ctx.fillText('+'+pop.value,20,24);
+  ctx.restore();
+}
+function mineral(item,x,y){
+  if(item.type==='chest'){
+    drawChest(x,y);
+    return;
+  }
+  const r=item.radius;
+  const [base,shade,light]=item.colors;
+  ctx.save();ctx.translate(x,y);ctx.scale(r/25,r/25);
+  oval(4,15,26,15,'#25162766');
+  if(item.type==='gem'){
+    shape(base,[[-24,-7],[-13,-20],[13,-20],[24,-7],[0,25]],'#294656');
+    shape(light,[[-24,-7],[-13,-20],[-8,-7],[8,-7],[13,-20],[24,-7]]);
+    shape(shade,[[8,-7],[24,-7],[0,25]]);
+  }else{
+    shape(base,[[-26,5],[-20,-13],[-5,-23],[15,-19],[27,-6],[23,15],[5,23],[-17,17]],'#513042');
+    shape(shade,[[-26,5],[-11,9],[4,12],[23,3],[23,15],[5,23],[-17,17]]);
+    shape(light,[[-18,-9],[-5,-20],[13,-16],[1,-12],[-8,-3]]);
+  }
+  if(item.type!=='rock'){
+    line('#fff5c8',2,[[20,-20],[28,-20]]);
+    line('#fff5c8',2,[[24,-24],[24,-16]]);
+  }
+  ctx.restore();
+}
+const dirt=ctx.createLinearGradient(0,80,0,530);
+dirt.addColorStop(0,'#704348');dirt.addColorStop(.4,'#523247');dirt.addColorStop(1,'#32243b');
+function terrain(){
+  ctx.fillStyle=dirt;ctx.fillRect(0,0,720,530);
+  shape('#6b3e5070',[[0,108],[124,158],[261,144],[415,173],[564,134],[720,161],[720,243],[589,225],[429,243],[254,191],[115,221],[0,182]]);
+  shape('#36274280',[[0,325],[135,282],[296,332],[426,303],[583,363],[720,299],[720,530],[0,530]]);
+  for(let i=0;i<100;i++){
+    const x=(i*179+47)%720,y=119+(i*137)%408;
+    oval(x,y,2+(i%6),1+i%3,i%3?'#d292791f':'#21152250');
+  }
+  ctx.fillStyle='#ffcb83';ctx.fillRect(0,0,720,92);
+  oval(607,34,23,23,'#ffedba');
+  shape('#de9077',[[0,74],[59,33],[89,52],[139,28],[216,78],[292,61],[393,85],[481,57],[521,66],[579,43],[650,76],[704,56],[720,60],[720,95],[0,95]]);
+  shape('#a85f55',[[0,78],[94,76],[170,81],[243,74],[354,81],[482,76],[560,82],[668,73],[720,81],[720,100],[635,105],[562,98],[493,108],[415,101],[294,103],[218,96],[128,101],[53,106],[0,99]]);
+  line('#f29f69',3,[[0,86],[95,85],[170,90],[242,83],[355,91],[483,85],[558,91],[667,81],[720,89]]);
+}
+function miner(){
+  const fur='#b4a7af', outline='#8b7886', pink='#fbc8db', white='#fffaf5';
+  const x=360;
+  const winding=playing&&(phase==='out'||phase==='in');
+  const expression=load?.type||(reactionTime>0?reaction:null);
+  const mood=expression==='rock'?'rock':expression==='gem'?'gem':expression?'gold':'calm';
+  const rotation=(length-33)/12;
+  const effort=winding&&!reduceMotion.matches?Math.sin(rotation):0;
+  const lean=winding&&!reduceMotion.matches?(phase==='out'?0.04:-0.055):0;
+
+  ctx.save();
+  ctx.translate(x,82);
+  ctx.rotate(lean+effort*.025);
+  ctx.translate(0,-82+effort*(mood==='rock'?2.1:1.1));
+  function silhouette(fill,trace){
+    ctx.beginPath();
+    trace(ctx);
+    ctx.closePath();
+    ctx.fillStyle=fill;
+    ctx.fill();
+    ctx.strokeStyle=outline;
+    ctx.lineWidth=2.6;
+    ctx.stroke();
+  }
+  silhouette(fur,c=>{
+    c.moveTo(-27,50);
+    c.bezierCurveTo(-34,23,-26,5,-16,6);
+    c.bezierCurveTo(-5,6,-2,28,-4,46);
+  });
+  silhouette(fur,c=>{
+    c.moveTo(4,45);
+    c.bezierCurveTo(1,24,6,5,17,6);
+    c.bezierCurveTo(28,6,34,25,29,50);
+  });
+  oval(-18,31,6,15,pink);
+  oval(18,31,6,15,pink);
+  silhouette(fur,c=>{
+    c.moveTo(0,37);
+    c.bezierCurveTo(20,35,34,47,36,63);
+    c.bezierCurveTo(39,80,24,88,0,88);
+    c.bezierCurveTo(-25,88,-39,79,-36,63);
+    c.bezierCurveTo(-34,47,-20,37,0,37);
+  });
+
+  ctx.beginPath();
+  ctx.moveTo(0,59);
+  ctx.bezierCurveTo(-10,59,-23,48,-28,60);
+  ctx.bezierCurveTo(-36,77,-12,84,0,84);
+  ctx.bezierCurveTo(12,84,36,77,28,60);
+  ctx.bezierCurveTo(23,48,10,59,0,59);
+  ctx.fillStyle=white;
+  ctx.fill();
+
+  silhouette('#f3e5e9',c=>{
+    c.moveTo(-7,46);
+    c.quadraticCurveTo(-9,42,-1,17);
+    c.quadraticCurveTo(1,13,3,18);
+    c.quadraticCurveTo(10,39,8,46);
+    c.quadraticCurveTo(1,50,-7,46);
+  });
+  line('#f3a9c7',2.5,[[-2,25],[3,26]]);
+  line('#f3a9c7',2.5,[[-4,33],[5,35]]);
+  line('#f3a9c7',2.5,[[-6,41],[7,43]]);
+
+  for(const side of [-1,1]){
+    const eye=side*14;
+    oval(side*22,73,6,3.5,pink);
+    if(mood==='rock'){
+      line('#302331',2.8,[[eye+side*4,63],[eye-side*4,68],[eye+side*4,73]]);
+    }else if(mood==='gold'){
+      ctx.beginPath();
+      ctx.arc(eye,70,4.7,Math.PI,2*Math.PI);
+      ctx.strokeStyle='#302331';ctx.lineWidth=2.6;ctx.stroke();
+    }else{
+      line('#342631',1.8,[[eye+side*3,64],[eye+side*6,61]]);
+      line('#342631',1.8,[[eye+side*4,67],[eye+side*7,65]]);
+      oval(eye,68,mood==='gem'?6.5:5.4,mood==='gem'?8:7,'#302331');
+      if(mood==='gem'){
+        shape('#fff0a8',[[eye,63],[eye+1.4,66],[eye+4,67],[eye+1.4,68.4],[eye,72],[eye-1.4,68.4],[eye-4,67],[eye-1.4,66]]);
+      }else{
+        oval(eye-1.4,65.7,2,2,white);
+        oval(eye+1.6,70.5,1,1,white);
+      }
+    }
+  }
+  oval(0,72,3.3,2.3,'#ee9ebf');
+  if(mood==='gold'){
+    oval(0,77,5.3,3.6,'#643749');
+    oval(0,78.5,2.8,1.25,'#f79ab7');
+  }else if(mood==='gem'){
+    oval(0,77.5,3.7,3.9,'#643749');
+    oval(0,79,1.8,1.2,'#f79ab7');
+    shape('#c3fff0',[[40,45],[42,51],[48,53],[42,55],[40,61],[38,55],[32,53],[38,51]]);
+  }else if(mood==='rock'){
+    line('#643749',2,[[-4,79],[0,76],[4,79]]);
+    shape('#9ddfe2',[[33,58],[37,66],[35,69],[31,67]]);
+  }
+  ctx.restore();
+
+  // The rope length drives both the drum and the paw gripping its crank.
+  oval(x,98,15,10,'#583744');
+  oval(x,98,11,8,'#c68a5e');
+  ctx.save();
+  ctx.translate(x,98);
+  ctx.rotate(rotation);
+  for(let i=0;i<4;i++){
+    ctx.rotate(Math.PI/2);
+    line('#ffe1a4',1.6,[[4,0],[8,0]]);
+  }
+  ctx.restore();
+  oval(x,98,3,3,'#754455');
+
+  const crankX=x+22+Math.cos(rotation)*5;
+  const crankY=90+Math.sin(rotation)*5;
+  line('#5b3537',4,[[x+10,98],[x+21,98],[crankX,crankY]]);
+  line(outline,9,[[x+31,79],[x+31,85],[crankX,crankY]]);
+  line(fur,6,[[x+31,79],[x+31,85],[crankX,crankY]]);
+  oval(crankX,crankY,6,4.8,outline);
+  oval(crankX,crankY-1,4.8,3.6,fur);
+  oval(x-21,89-effort,6.5,5,outline);
+  oval(x-21,88-effort,5.2,3.7,fur);
+}
+function draw(){
+  terrain();
+  items.forEach(item=>mineral(item,item.x,item.y));
+  const end=tip();
+  line('#352433',6,[[pivot.x,pivot.y],[end.x,end.y]]);
+  line('#efad7c',2,[[pivot.x,pivot.y],[end.x,end.y]]);
+  const grip=phase==='grip'?gripTime/gripDuration:1;
+  const close=load ? 1-(1-grip)**3 : 0;
+  const head=load?load.radius:18;
+  const reach=head*.9;
+  if(load){
+    const x=end.x+Math.sin(angle)*reach;
+    const y=end.y+Math.cos(angle)*reach;
+    mineral(load,load.x+(x-load.x)*close,load.y+(y-load.y)*close);
+  }
+  ctx.save();
+  ctx.translate(end.x,end.y);
+  ctx.rotate(-angle);
+  const spread=11+(head*.85-11)*close;
+  const depth=13+(head*1.55-13)*close;
+  for(const side of [-1,1]){
+    const jaw=[[0,1],[side*spread*.76,depth*.48],
+      [side*(spread+3),depth*.78],[side*spread*.7,depth]];
+    line('#50323d',7,jaw);
+    line('#ffdaaa',4,jaw);
+  }
+  oval(0,0,4.8,4.8,'#c38259');
+  oval(0,-1,2.3,2.3,'#ffedbb');
+  if(phase==='grip'&&grip>.25&&!reduceMotion.matches){
+    ctx.globalAlpha=(1-grip)*.9;
+    for(const side of [-1,1]){
+      const ray=side*(spread+7+grip*6);
+      line('#fff0ae',2.6,[[ray,depth*.35],[ray+side*5,depth*.35-4]]);
+      line('#fff0ae',2.6,[[ray,depth*.65],[ray+side*6,depth*.65+2]]);
+    }
+  }
+  ctx.restore();
+  miner();
+  pops.forEach(pop=>{
+    if(pop.isChest){
+      drawTreasureReward(pop);
+      return;
+    }
+    ctx.save();ctx.globalAlpha=Math.min(1,pop.life*2);ctx.fillStyle='#ffdc7d';ctx.font='bold 25px sans-serif';ctx.textAlign='center';
+    ctx.fillText('+'+pop.value,415,134-(1.1-pop.life)*35);ctx.restore();
+  });
+}
+function frame(now){
+  const elapsed=Math.max(0,(now-last)/1000);
+  last=now;
+  update(Math.min(.04,elapsed),elapsed);
+  draw();
+  requestAnimationFrame(frame);
+}
+ui.language.addEventListener('change',()=>{
+  language=ui.language.value;
+  try {localStorage.setItem('lili-mine-language',language)} catch {}
+  renderLanguage();
+});
+collectionButton.addEventListener('click',()=>{
+  collectionDialog.showModal();
+  renderCollection();
+});
+ui.action.addEventListener('click',start);
+ui.shoot.addEventListener('click',shoot);
+canvas.addEventListener('click',shoot);
+window.addEventListener('keydown',event=>{
+  if(event.code==='Space'&&playing&&!collectionDialog.open&&event.target!==ui.language){
+    event.preventDefault();
+    if(!event.repeat) shoot();
+  }
+});
+setup();
+renderLanguage();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
